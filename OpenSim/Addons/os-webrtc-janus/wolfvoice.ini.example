@@ -24,3 +24,13 @@
 ; for the tested axis fixes, group voice, and ad-hoc conference functionality.
 ; Upstream WolfVoice does not yet have all BloodMoon fixes. This is an EXAMPLE file.
 ; Preserve real server URI and private credentials; never distribute key files.
+
+[WolfVoiceSpatial]
+    ; Optional: omit or comment all settings to retain v1.0.2 behavior.
+    ; Full distance gain up to this distance in metres (0..255, default 10).
+    ; ReferenceDistance = 10.0
+    ; Silence from this distance in metres (1..256, default 60; greater than ReferenceDistance).
+    ; MaxDistance = 60.0
+    ; Directional pan angle strength, 0..100. 0 = centred, 100 = hard pan.
+    ; Omitted = exact v1.0.2 80/60 pan (approximately 18.0669).
+    ; SpatialStrength = 18.0669
