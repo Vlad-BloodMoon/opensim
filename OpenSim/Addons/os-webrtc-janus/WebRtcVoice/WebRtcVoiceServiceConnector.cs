@@ -12,6 +12,7 @@
 
 using System;
 using System.Reflection;
+using System.Globalization;
 using System.Threading.Tasks;
 
 using OpenSim.Framework;
@@ -34,6 +35,7 @@ namespace WebRtcVoice
         private bool m_Enabled = false;
         private bool m_MessageDetails = false;
         private IConfigSource m_Config;
+        private OSDMap m_spatialProfile = new OSDMap();
 
         string m_serverURI = "http://localhost:8080";
         // [Wolf 2026-10-09] The key wolfvoice requires from the relay (security scan H5): read from
@@ -64,9 +66,30 @@ namespace WebRtcVoice
                     }
 
                     m_MessageDetails = moduleConfig.GetBoolean("MessageDetails", false);
+                    ReadSpatialProfile(m_Config.Configs["WolfVoiceSpatial"]);
                 }
             }
 
+        }
+
+        // The simulator configuration is authoritative, never the viewer map.
+        private void ReadSpatialProfile(IConfig cfg)
+        {
+            if (cfg == null) return;
+            ReadSpatialNumber(cfg, "ReferenceDistance", "reference_distance", 0, 255);
+            ReadSpatialNumber(cfg, "MaxDistance", "max_distance", 1, 256);
+            ReadSpatialNumber(cfg, "SpatialStrength", "spatial_strength", 0, 100);
+        }
+
+        private void ReadSpatialNumber(IConfig cfg, string name, string wire, double min, double max)
+        {
+            string raw = cfg.GetString(name, "").Trim();
+            if (raw.Length == 0) return;
+            if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                && double.IsFinite(value) && value >= min && value <= max)
+                m_spatialProfile[wire] = OSD.FromReal(value);
+            else
+                m_log.WarnFormat("{0} invalid optional spatial setting {1}; using server default", LogHeader, name);
         }
 
         // Create a local viewer session. This gets a local viewer session ID that is
@@ -96,6 +119,7 @@ namespace WebRtcVoice
             };
             string key = m_rpcKey.Value;
             if (key.Length > 0) req["key"] = key;
+            if (m_spatialProfile.Count > 0) req["spatial_profile"] = m_spatialProfile;
             var resp = await JsonRpcRequest("provision_voice_account_request", m_serverURI, req);
 
             // Kludge to sync the viewer session number in our IVoiceViewerSession with the one from the WebRTC service.
