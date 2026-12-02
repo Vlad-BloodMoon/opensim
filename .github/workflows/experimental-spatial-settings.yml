@@ -1,0 +1,38 @@
+name: Build experimental optional spatial settings modules
+on:
+  push:
+    branches: [feature/optional-spatial-settings]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: ./runprebuild.sh
+      - run: dotnet build --configuration Release OpenSim.sln
+      - name: Package compatible modules, preserving released regional maintenance DLL
+        run: |
+          set -euo pipefail
+          mkdir package baseline
+          gh release download v0.9.3.1-webrtc.3 --repo Vlad-BloodMoon/opensim --pattern 'WebRTC_Modules_BloodMoon_0.9.3.1-webrtc.3.zip' --pattern 'WebRTC_Modules_BloodMoon_0.9.3.1-webrtc.3.zip.sha256' --dir baseline
+          (cd baseline && sha256sum -c WebRTC_Modules_BloodMoon_0.9.3.1-webrtc.3.zip.sha256)
+          unzip -j baseline/*.zip WebRtcVoiceRegionModule.dll WebRtcVoiceRegionModule.pdb -d package
+          for name in WebRtcVoice WebRtcVoiceServiceModule; do
+            cp "bin/${name}.dll" "bin/${name}.pdb" package/
+          done
+          cp OpenSim/Addons/os-webrtc-janus/wolfvoice.ini.example package/
+          git rev-parse HEAD > package/COMMIT.txt
+          (cd package && sha256sum *.dll *.pdb wolfvoice.ini.example COMMIT.txt > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-spatial-settings-modules
+          path: package/
+          if-no-files-found: error
