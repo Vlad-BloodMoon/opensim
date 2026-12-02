@@ -273,6 +273,16 @@ namespace OpenSim.Region.Framework.Scenes
                     avatar.ControllingClient.SendAlertMessage("Notecard updated");
                     break;
                 }
+                case InventoryType.LSL:
+                {
+                    // as the script task cap (CapsUpdateTaskInventoryScriptAsset) and the agent inventory path require
+                    if (!Permissions.CanEditScript(itemID, objectID, avatarId))
+                    {
+                        avatar.ControllingClient.SendAgentAlertMessage("Insufficient permissions to edit script", false);
+                        return UUID.Zero;
+                    }
+                    break;
+                }
                 case (InventoryType)CustomInventoryType.AnimationSet:
                 {
                     AnimationSet animSet = new(data);
@@ -2087,6 +2097,40 @@ namespace OpenSim.Region.Framework.Scenes
             EventManager.TriggerNewScript(agentID, part, taskItem.ItemID);
 
             part.ParentGroup.ResumeScripts();
+
+            return part;
+        }
+
+        public SceneObjectPart RezTaskNewScriptForCap(SceneObjectPart part, UUID creatorID, TaskInventoryItem taskItem)
+        {
+            if (part is null || part.ParentGroup.IsDeleted)
+                return null;
+
+            taskItem.AssetID = Constants.DefaultScriptID;
+
+            part.Inventory.AddInventoryItem(taskItem, false);
+            part.Inventory.CreateScriptInstance(taskItem, 0, false, DefaultScriptEngine, 1);
+
+            part.ParentGroup.InvalidateEffectivePerms();
+
+            // tell anyone managing scripts that a new script exists
+            EventManager.TriggerNewScript(creatorID, part, taskItem.ItemID);
+
+            part.ParentGroup.ResumeScripts();
+
+            return part;
+        }
+
+        public SceneObjectPart RezTaskNewNotecardForCap(SceneObjectPart part, UUID creatorID, TaskInventoryItem taskItem)
+        {
+            if (part is null || part.ParentGroup.IsDeleted)
+                return null;
+
+            taskItem.AssetID = Constants.EmptyNotecardID;
+
+            part.Inventory.AddInventoryItem(taskItem, false);
+
+            part.ParentGroup.InvalidateEffectivePerms();
 
             return part;
         }
